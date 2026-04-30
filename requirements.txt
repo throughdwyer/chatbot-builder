@@ -1,0 +1,8 @@
+flask
+flask-cors
+anthropic
+stripe
+requests
+beautifulsoup4
+python-dotenv
+gunicorn

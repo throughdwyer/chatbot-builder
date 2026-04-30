@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricing — ChatBot Builder</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI',sans-serif; background:#0f0f1a; color:#e8e8f0; min-height:100vh; }
+  nav { display:flex; justify-content:space-between; align-items:center; padding:20px 60px; border-bottom:1px solid #1e1e3a; }
+  .logo { font-size:22px; font-weight:800; background:linear-gradient(135deg,#6366f1,#a855f7); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  a.nav-link { color:#888; text-decoration:none; font-size:14px; }
+
+  .hero { text-align:center; padding:60px 20px 40px; }
+  .hero h1 { font-size:42px; font-weight:900; margin-bottom:12px; }
+  .hero p { color:#888; font-size:16px; }
+
+  .plans { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; max-width:900px; margin:40px auto 80px; padding:0 20px; }
+
+  .plan { background:#16162a; border:1px solid #2a2a4a; border-radius:20px; padding:36px 28px; position:relative; transition:transform .2s; }
+  .plan:hover { transform:translateY(-4px); }
+  .plan.popular { border-color:#a855f7; }
+  .popular-badge { position:absolute; top:-14px; left:50%; transform:translateX(-50%); background:linear-gradient(135deg,#6366f1,#a855f7); padding:4px 18px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap; }
+
+  .plan-name { font-size:14px; font-weight:600; text-transform:uppercase; letter-spacing:1px; margin-bottom:16px; }
+  .plan-price { font-size:48px; font-weight:900; margin-bottom:4px; }
+  .plan-price span { font-size:16px; color:#888; font-weight:400; }
+  .plan-desc { font-size:13px; color:#666; margin-bottom:28px; }
+
+  .features { list-style:none; margin-bottom:28px; }
+  .features li { padding:8px 0; font-size:14px; color:#aaa; display:flex; align-items:center; gap:10px; border-bottom:1px solid #1e1e3a; }
+  .features li:last-child { border:none; }
+  .check { color:#10b981; font-weight:700; }
+
+  .plan-btn { width:100%; padding:14px; border:none; border-radius:12px; font-size:15px; font-weight:700; cursor:pointer; transition:opacity .2s; color:#fff; }
+  .plan-btn:hover { opacity:0.85; }
+
+  .email-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:100; align-items:center; justify-content:center; }
+  .email-modal.show { display:flex; }
+  .modal-box { background:#16162a; border:1px solid #2a2a4a; border-radius:20px; padding:40px; max-width:400px; width:90%; }
+  .modal-box h3 { font-size:20px; font-weight:700; margin-bottom:8px; }
+  .modal-box p { color:#888; font-size:14px; margin-bottom:24px; }
+  .modal-box input { width:100%; padding:12px 16px; background:#0f0f1a; border:1px solid #2a2a4a; border-radius:10px; color:#e8e8f0; font-size:15px; outline:none; margin-bottom:16px; }
+  .modal-box input:focus { border-color:#6366f1; }
+  .modal-actions { display:flex; gap:10px; }
+  .modal-btn { flex:1; padding:12px; border:none; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; }
+  .modal-cancel { background:#2a2a4a; color:#888; }
+  .modal-pay { background:linear-gradient(135deg,#6366f1,#a855f7); color:#fff; }
+
+  .demo-notice { background:#1a1a2e; border:1px solid #2a2a4a; border-radius:12px; padding:16px 20px; max-width:600px; margin:0 auto 40px; text-align:center; font-size:13px; color:#888; }
+  .demo-notice strong { color:#a855f7; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">ChatBot Builder</div>
+  <a href="/" class="nav-link">← Back</a>
+</nav>
+
+<div class="hero">
+  <h1>Simple, Transparent Pricing</h1>
+  <p>Start free. Upgrade when you're ready. Cancel anytime.</p>
+</div>
+
+<div class="demo-notice">
+  <strong>Demo Mode:</strong> Stripe keys not configured yet. Add <code>STRIPE_SECRET_KEY</code> to your .env to activate real payments.
+</div>
+
+<div class="plans">
+  {% for key, plan in plans.items() %}
+  <div class="plan {% if key == 'standard' %}popular{% endif %}">
+    {% if key == 'standard' %}<div class="popular-badge">Most Popular</div>{% endif %}
+    <div class="plan-name" style="color:{{ plan.color }}">{{ plan.name }}</div>
+    <div class="plan-price">${{ plan.price }}<span>/mo</span></div>
+    <div class="plan-desc">{{ plan.messages | string }} messages/month · {{ plan.bots if plan.bots < 999 else 'Unlimited' }} bots</div>
+    <ul class="features">
+      {% for f in plan.features %}
+      <li><span class="check">✓</span> {{ f }}</li>
+      {% endfor %}
+    </ul>
+    <button class="plan-btn" style="background:{{ plan.color }}"
+            onclick="openCheckout('{{ key }}', '{{ plan.name }}', {{ plan.price }})">
+      Get Started
+    </button>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Email Modal -->
+<div class="email-modal" id="modal">
+  <div class="modal-box">
+    <h3 id="modal-title">Get Started</h3>
+    <p>Enter your email to continue to checkout</p>
+    <input type="email" id="modal-email" placeholder="you@example.com" />
+    <div class="modal-actions">
+      <button class="modal-btn modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-btn modal-pay" onclick="startCheckout()">Continue to Payment</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedPlan = null;
+
+function openCheckout(key, name, price) {
+  selectedPlan = key;
+  document.getElementById('modal-title').textContent = `${name} Plan — $${price}/month`;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('modal-email').focus();
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  selectedPlan = null;
+}
+
+async function startCheckout() {
+  const email = document.getElementById('modal-email').value.trim();
+  if (!email) { alert('Please enter your email'); return; }
+
+  const res = await fetch(`/checkout/${selectedPlan}`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({email})
+  });
+  const data = await res.json();
+
+  if (data.checkout_url) {
+    window.location.href = data.checkout_url;
+  } else if (data.demo_message) {
+    alert(data.demo_message + '\n\nIn demo mode — redirecting to success page.');
+    window.location.href = `/success?plan=${selectedPlan}`;
+  }
+}
+
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+</body>
+</html>

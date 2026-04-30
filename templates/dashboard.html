@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>My Chatbots — Dashboard</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI',sans-serif; background:#0f0f1a; color:#e8e8f0; min-height:100vh; }
+  nav { display:flex; justify-content:space-between; align-items:center; padding:20px 60px; border-bottom:1px solid #1e1e3a; }
+  .logo { font-size:22px; font-weight:800; background:linear-gradient(135deg,#6366f1,#a855f7); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  a.btn-new { padding:10px 20px; background:linear-gradient(135deg,#6366f1,#a855f7); border-radius:10px; color:#fff; text-decoration:none; font-size:14px; font-weight:600; }
+  .content { max-width:900px; margin:40px auto; padding:0 20px; }
+  h1 { font-size:28px; font-weight:800; margin-bottom:8px; }
+  .subtitle { color:#666; margin-bottom:32px; font-size:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:20px; }
+  .card { background:#16162a; border:1px solid #2a2a4a; border-radius:16px; padding:24px; }
+  .card-name { font-size:17px; font-weight:700; margin-bottom:6px; }
+  .card-source { font-size:12px; color:#666; margin-bottom:16px; word-break:break-all; }
+  .card-stat { font-size:13px; color:#888; margin-bottom:16px; }
+  .card-stat span { color:#a855f7; font-weight:600; }
+  .card-links { display:flex; gap:8px; }
+  .card-links a { flex:1; padding:8px; text-align:center; border-radius:8px; font-size:13px; font-weight:600; text-decoration:none; }
+  .open { background:#6366f1; color:#fff; }
+  .copy-embed { background:#2a2a4a; color:#e8e8f0; cursor:pointer; border:none; }
+  .empty { text-align:center; padding:80px 20px; color:#444; }
+  .empty h2 { font-size:22px; margin-bottom:10px; color:#666; }
+  .empty a { color:#6366f1; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">ChatBot Builder</div>
+  <a href="/" class="btn-new">+ New Chatbot</a>
+</nav>
+<div class="content">
+  <h1>My Chatbots</h1>
+  <p class="subtitle">Manage and share your AI chatbots</p>
+
+  {% if bots %}
+  <div class="grid">
+    {% for id, bot in bots.items() %}
+    <div class="card">
+      <div class="card-name">{{ bot.name }}</div>
+      <div class="card-source">{{ bot.source }}</div>
+      <div class="card-stat">Trained on <span>{{ "{:,}".format(bot.chars) }}</span> characters</div>
+      <div class="card-links">
+        <a class="open" href="/chat/{{ bot.id }}" target="_blank">Open Chat</a>
+        <button class="copy-embed card-links" onclick="copyEmbed('{{ bot.id }}')">Copy Embed</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <h2>No chatbots yet</h2>
+    <p>Create your first chatbot — <a href="/">get started here</a></p>
+  </div>
+  {% endif %}
+</div>
+<script>
+function copyEmbed(id) {
+  const code = `<script src="http://localhost:5000/widget.js" data-bot="${id}"><\/script>`;
+  navigator.clipboard.writeText(code);
+  alert('Embed code copied!');
+}
+</script>
+</body>
+</html>
