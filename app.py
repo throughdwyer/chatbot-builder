@@ -62,20 +62,78 @@ USERS = {}   # email → {plan, bot_ids, message_count}
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
-def scrape_website(url: str, max_chars: int = 15000) -> str:
+PRIORITY_KEYWORDS = ["pricing", "price", "menu", "event", "book", "private", "party",
+                     "reservation", "rate", "plan", "offer", "package", "contact", "faq",
+                     "about", "service", "hours", "location", "venue"]
+
+def _extract_text(soup) -> str:
+    for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
+        tag.decompose()
+    text = soup.get_text(separator="\n", strip=True)
+    return re.sub(r'\n{3,}', '\n\n', text)
+
+def scrape_website(url: str, max_chars: int = 20000) -> str:
     if not url.startswith("http"):
         url = "https://" + url
-    try:
-        headers = {"User-Agent": "Mozilla/5.0 (compatible; ChatBotBuilder/1.0)"}
-        resp = requests.get(url, headers=headers, timeout=10)
-        soup = BeautifulSoup(resp.text, "html.parser")
-        for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
-            tag.decompose()
-        text = soup.get_text(separator="\n", strip=True)
-        text = re.sub(r'\n{3,}', '\n\n', text)
-        return text[:max_chars]
-    except Exception as e:
-        return f"Error scraping site: {e}"
+    from urllib.parse import urlparse, urljoin
+    base = urlparse(url)
+    base_origin = f"{base.scheme}://{base.netloc}"
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; ChatBotBuilder/1.0)"}
+
+    visited = set()
+    pages_text = []
+
+    def fetch_page(target_url):
+        if target_url in visited:
+            return
+        visited.add(target_url)
+        try:
+            resp = requests.get(target_url, headers=headers, timeout=10)
+            soup = BeautifulSoup(resp.text, "html.parser")
+            text = _extract_text(soup)
+            if text.strip():
+                pages_text.append(f"[Page: {target_url}]\n{text}")
+            return soup
+        except Exception:
+            return None
+
+    # Scrape the homepage and collect internal links
+    soup = fetch_page(url)
+    if not soup:
+        return "Error scraping site."
+
+    # Find internal links that match priority keywords
+    candidate_links = []
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        full = urljoin(base_origin, href)
+        parsed = urlparse(full)
+        if parsed.netloc != base.netloc:
+            continue
+        path_lower = parsed.path.lower()
+        score = sum(1 for kw in PRIORITY_KEYWORDS if kw in path_lower)
+        if score > 0:
+            candidate_links.append((score, full))
+
+    # Sort by relevance score, deduplicate, take top 6
+    candidate_links.sort(reverse=True)
+    seen = set()
+    top_links = []
+    for _, link in candidate_links:
+        clean = link.split("?")[0].rstrip("/")
+        if clean not in seen:
+            seen.add(clean)
+            top_links.append(link)
+        if len(top_links) >= 6:
+            break
+
+    for link in top_links:
+        fetch_page(link)
+
+    combined = "\n\n".join(pages_text)
+    if len(combined.strip()) < 200:
+        return f"BLOCKED: The website blocked automated scraping (likely Cloudflare). Please paste your content as text instead."
+    return combined[:max_chars]
 
 # ── Pages ──────────────────────────────────────────────────────────────────────
 
@@ -177,8 +235,8 @@ def create_bot():
     else:
         return jsonify({"error": "Provide a URL or text"}), 400
 
-    if not content or content.startswith("Error"):
-        return jsonify({"error": f"Could not read: {content}"}), 400
+    if not content or content.startswith("Error") or content.startswith("BLOCKED"):
+        return jsonify({"error": content or "No content found. Try pasting text instead."}), 400
 
     bot_id = str(uuid.uuid4())[:8]
     BOTS[bot_id] = {
